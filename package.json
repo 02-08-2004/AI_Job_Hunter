@@ -1,0 +1,27 @@
+{
+  "name": "ai-job-hunter",
+  "version": "1.0.0",
+  "description": "TypeScript implementation of AI Job Hunter Daily Discovery & Error Alerts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "start": "tsc -p tsconfig.json && node dist/index.js",
+    "dry-run": "tsc -p tsconfig.json && node dist/index.js --dry-run",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/tests/pipeline.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "googleapis": "^148.0.0",
+    "nodemailer": "^6.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/nodemailer": "^6.4.17",
+    "typescript": "^5.8.2"
+  }
+}

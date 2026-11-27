@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-test/
+.env
+.env.*
+!.env.example
+*service-account*.json
+instant-amp-*.json
+*.log

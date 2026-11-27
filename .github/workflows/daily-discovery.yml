@@ -1,0 +1,43 @@
+name: AI Job Hunter - Daily Discovery
+
+on:
+  schedule:
+    # 02:30 UTC = 08:00 AM IST (Asia/Kolkata) daily
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  discover-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run daily discovery
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+          GOOGLE_SHEET_ID: ${{ vars.GOOGLE_SHEET_ID || '1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c' }}
+          GOOGLE_SHEET_NAME: ${{ vars.GOOGLE_SHEET_NAME || 'Jobs' }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ vars.EMAIL_TO || 'makkasowjanya@gmail.com' }}
+          ALERT_EMAIL_TO: ${{ vars.ALERT_EMAIL_TO || 'makkasowjanya@gmail.com' }}
+        run: pnpm start

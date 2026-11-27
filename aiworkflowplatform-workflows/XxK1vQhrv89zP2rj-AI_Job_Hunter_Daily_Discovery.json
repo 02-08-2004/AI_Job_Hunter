@@ -1,0 +1,841 @@
+{
+  "name": "AI Job Hunter - Daily Discovery",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 14
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "17810c75-8e60-4ad5-9e97-da795bc41a0a",
+      "name": "Daily 8AM Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://remotive.com/api/remote-jobs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "category",
+              "value": "software-dev"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e1e393d4-410f-48e2-a3ea-c67213532fd3",
+      "name": "Remotive API"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5755b268-456b-4416-9bd3-7a8be3d2a090",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "831b3c7a-e449-4d49-816a-b914fe769157",
+              "name": "job_id",
+              "value": "=remotive_{{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "1b9b1877-05a5-4e69-a48b-585e3b29e07d",
+              "name": "company",
+              "value": "={{ ($json.company_name ?? \"\").trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "0ad70b50-5722-4d74-805c-1279229dce21",
+              "name": "role",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "162519f6-3f0e-4828-8dea-e44be545c8bd",
+              "name": "location",
+              "value": "={{ $json.candidate_required_location }}",
+              "type": "string"
+            },
+            {
+              "id": "cc0c6313-fe31-48ed-8546-c96b6db723df",
+              "name": "job_type",
+              "value": "={{ $json.job_type }}",
+              "type": "string"
+            },
+            {
+              "id": "e41ad5c4-e8ff-47a5-b7bd-06e1d10c3f24",
+              "name": "posted_date",
+              "value": "={{ $json.publication_date }}",
+              "type": "string"
+            },
+            {
+              "id": "ae42b911-6e8f-41cb-8b00-02a365341a03",
+              "name": "job_url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "38c2b83e-6a9c-4430-872e-dc731005331a",
+              "name": "description",
+              "value": "={{ ($json.description ?? \"\").replace(/<[^>]*>/g, \" \").replace(/&nbsp;/g, \" \").replace(/&amp;/g, \"&\").replace(/\\s+/g, \" \").trim().slice(0, 3000) }}",
+              "type": "string"
+            },
+            {
+              "id": "95fe7bef-38dc-412f-9ecf-2d2268042487",
+              "name": "tags",
+              "value": "={{ ($json.tags ?? []).join(\", \") }}",
+              "type": "string"
+            },
+            {
+              "id": "51accc86-4a6c-4187-acba-6fb3a04a854d",
+              "name": "salary",
+              "value": "={{ $json.salary }}",
+              "type": "string"
+            },
+            {
+              "id": "aeae6c36-5623-4111-9620-cecd9281932b",
+              "name": "source",
+              "value": "Remotive",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "cb442fe1-1647-4393-a73c-d66bd1b060fa",
+      "name": "Normalize Jobs"
+    },
+    {
+      "parameters": {
+        "compare": "selectedFields",
+        "fieldsToCompare": "job_id",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "57f5edaa-a715-4649-9cb8-ac9eb6bbeaec",
+      "name": "Remove Duplicates"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c",
+          "mode": "list",
+          "cachedResultName": "AI Job Hunter",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Jobs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "8ed9f14b-c4e4-4f7a-bc26-3633bbb2bc4b",
+      "name": "Get Saved Jobs",
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fddUs9ZvMi1SYNh7",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const saved = new Set(\n  $input.all()\n    .map(i => String(i.json.job_id ?? '').trim())\n    .filter(Boolean)\n);\n\nconst fresh = $('Remove Duplicates').all()\n  .filter(i => !saved.has(String(i.json.job_id).trim()));\n\nreturn fresh;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "b204578b-287a-4498-a176-4ac203fdb271",
+      "name": "Keep New Jobs"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.8-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1504,
+        208
+      ],
+      "id": "7f046d30-45de-4738-b3fe-7ed84e61a888",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SRMeHa42F3zUI3fO",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a job-matching assistant. Evaluate the job below against the candidate profile, using only evidence in the text. Do not invent requirements, salaries, dates or qualifications.\n\nCANDIDATE PROFILE\nB.Tech CSE, SRM University AP, graduating 2027\nSDE Intern, Software Development Engineer, Frontend Developer, Full-Stack Developer, Machine Learning / AI Intern, QA Engineer, Product Support Engineer\nProgramming: C++, Python, JavaScript, TypeScript. Frontend: React, Next.js, Tailwind CSS. Backend: Node.js, Express.js, Flask. Databases: MongoDB, Supabase, Firebase. AI/ML: Machine Learning, Deep Learning, NLP, LLMs, RAG pipelines, vector databases. Tools: Git, GitHub, VS Code.\nStudyBuddy AI: RAG-based AI tutoring platform integrating Google Classroom and Google Drive, with chat over course notes, quiz generation, and flashcards. Tech stack: Next.js 15, Supabase pgvector, GPT-4o/Nebius AI, Google OAuth. Real Estate Auction Platform: Real estate bidding and auction application using Firebase. CareGPT: AI-powered healthcare assistant. News Classifier: News article classification using Flask, TF-IDF, and Multinomial Naive Bayes. Emotion-Based Music Player: Music recommendation or playback based on detected emotions.\nIndia: Hyderabad, Bengaluru, Chennai, Visakhapatnam, Delhi, Pune, Mumbai, Vijayawada, Guntur, and Amaravati. Prioritize remote and hybrid opportunities while considering suitable on-site roles.\nCurrent B.Tech student graduating in 2027. Prioritize internships and entry-level roles that accept students and fresh graduates. Check graduation-year eligibility, required skills, work mode, location, stipend/salary, and application deadlines.\nThe candidate is a student graduating in 2027 with internship experience only, and is based in India.\n\nJOB\nTitle: {{ $json.role }}\nCompany: {{ $json.company }}\nLocation restriction: {{ $json.location }}\nType: {{ $json.job_type }}\nTags: {{ $json.tags }}\nSalary: {{ $json.salary }}\nDescription: {{ $json.description }}\n\nRULES\n- Score 0-100: role relevance 30, technical skill overlap 30, project and experience relevance 20, eligibility and seniority fit 20.\n- Set eligibility to \"not_eligible\" if the job clearly requires several years of professional experience, or if its location restriction clearly excludes India.\n- Set eligibility to \"uncertain\" when this information is missing.\n- A location restriction of \"Worldwide\" or \"Remote\" means the candidate in India is allowed to apply.\n- Prefer internships, fresher and entry-level software roles. Freelance gigs, data-annotation work, and non-software roles (writing, sales, admin) should score below 30.\n- recommended_action: \"apply\" only if the role is relevant and not \"not_eligible\"; \"review\" if unsure; \"skip\" otherwise.\n- The score is a ranking aid, not a hiring probability.\n\nReturn ONLY a JSON object, with no markdown and no extra text:\n{\"match_score\": 0, \"matched_skills\": [], \"skill_gaps\": [], \"eligibility\": \"eligible\", \"eligibility_reason\": \"\", \"summary\": \"\", \"recommended_action\": \"review\"}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "eeabd8bd-ac6a-48f9-8e4e-1bf0e7b9b70d",
+      "name": "AI Job Scorer",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "maxTries": 2,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $('Keep New Jobs').all();\nconst list = v => Array.isArray(v) ? v.join(', ') : String(v ?? '');\n\nreturn $input.all().map((item, i) => {\n  const job = jobs[i].json;\n  const failed = !!item.json.error || !item.json.text;\n  let ai = {};\n  let parsed = false;\n\n  if (!failed) {\n    try {\n      const raw = String(item.json.text).replace(/```json|```/g, '').trim();\n      ai = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\n      parsed = true;\n    } catch (e) {}\n  }\n\n  const score = Number(ai.match_score);\n  const ok = parsed && Number.isFinite(score);\n  const finalScore = ok ? Math.max(0, Math.min(100, Math.round(score))) : 0;\n  const eligibility = ['eligible', 'uncertain', 'not_eligible'].includes(ai.eligibility)\n    ? ai.eligibility : 'uncertain';\n  const shortlisted = ok && finalScore >= 70 && eligibility !== 'not_eligible' && !!job.job_url;\n\n  return { json: {\n    ...job,\n    scored: ok,\n    match_score: finalScore,\n    matched_skills: list(ai.matched_skills),\n    skill_gaps: list(ai.skill_gaps),\n    eligibility,\n    summary: ok ? (ai.summary ?? '') : 'AI scoring failed - will retry on the next run',\n    recommended_action: ok ? (ai.recommended_action ?? 'review') : 'error',\n    shortlisted,\n    status: ok ? (shortlisted ? 'New' : 'Skipped') : 'Error',\n    discovered_at: $now.setZone('Asia/Kolkata').toISO()\n  }};\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        0
+      ],
+      "id": "291105bc-b689-4e41-aac7-b746b4151f50",
+      "name": "Parse AI Result"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "15eca241-90b4-417e-939f-d4acb3f03d15",
+              "leftValue": "={{ $json.scored }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2384,
+        0
+      ],
+      "id": "946a66e6-a812-43e4-88da-3e247a49cb57",
+      "name": "Scored OK?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c",
+          "mode": "list",
+          "cachedResultName": "AI Job Hunter",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Jobs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Job_id",
+              "displayName": "Job_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "job_type",
+              "displayName": "job_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "posted_date",
+              "displayName": "posted_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "job_url",
+              "displayName": "job_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "match_score",
+              "displayName": "match_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "matched_skills",
+              "displayName": "matched_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "skill_gaps",
+              "displayName": "skill_gaps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "eligibility",
+              "displayName": "eligibility",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "discovered_at",
+              "displayName": "discovered_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "job_id",
+              "displayName": "job_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "tags",
+              "displayName": "tags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "salary",
+              "displayName": "salary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "scored",
+              "displayName": "scored",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "recommended_action",
+              "displayName": "recommended_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "shortlisted",
+              "displayName": "shortlisted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2608,
+        -96
+      ],
+      "id": "35118887-e5b5-425f-9f8d-eb727eb1bada",
+      "name": "Save to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fddUs9ZvMi1SYNh7",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b1643b5a-bf70-4d6f-9f60-92f87b501232",
+              "leftValue": "={{ $json.match_score }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "afa940ee-ae95-4e56-8f8e-c2aedb7c4d6f",
+              "leftValue": "={{ $json.eligibility }}",
+              "rightValue": "not_eligible",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2656,
+        48
+      ],
+      "id": "6b9b9ad3-790f-455d-9436-39dfb8fa2abc",
+      "name": "Shortlist?",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({\n  '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;'\n})[c]);\n\nconst jobs = $input.all()\n  .map(i => i.json)\n  .filter(j => j && j.job_url)\n  .sort((a, b) => (b.match_score || 0) - (a.match_score || 0));\n\nconst failed = $('Scored OK?').all().filter(i => i.json.scored === false).length;\nconst scoredCount = $('Scored OK?').all().filter(i => i.json.scored === true).length;\n\nconst cards = jobs.map(j => `\n  <div style=\"border:1px solid #ddd;border-radius:8px;padding:14px;margin:12px 0\">\n    <h3 style=\"margin:0 0 6px\">${esc(j.role)} — ${esc(j.company)}</h3>\n    <p style=\"margin:4px 0\"><b>Match:</b> ${esc(j.match_score)}/100 &nbsp;|&nbsp; <b>Type:</b> ${esc(j.job_type)} &nbsp;|&nbsp; <b>Location:</b> ${esc(j.location)}</p>\n    <p style=\"margin:4px 0\"><b>Eligibility:</b> ${esc(j.eligibility)}</p>\n    <p style=\"margin:4px 0\"><b>Matched skills:</b> ${esc(j.matched_skills)}</p>\n    <p style=\"margin:4px 0\"><b>Gaps:</b> ${esc(j.skill_gaps)}</p>\n    <p style=\"margin:4px 0\">${esc(j.summary)}</p>\n    <p style=\"margin:8px 0 0\"><a href=\"${esc(j.job_url)}\">View listing on Remotive</a></p>\n  </div>`).join('');\n\nconst note = failed\n  ? `<p style=\"color:#888\">${failed} job(s) could not be scored today and will be retried tomorrow.</p>` : '';\n\nconst html = jobs.length\n  ? `<h2>AI Job Hunter: ${jobs.length} new match${jobs.length > 1 ? 'es' : ''}</h2>${cards}${note}<p style=\"color:#888\">Jobs sourced from Remotive (remotive.com).</p>`\n  : `<h2>AI Job Hunter: no new matches today</h2><p>${scoredCount} new listing(s) were checked and none scored 70 or higher.</p>${note}<p style=\"color:#888\">Jobs sourced from Remotive (remotive.com).</p>`;\n\nreturn [{ json: {\n  subject: jobs.length ? `AI Job Hunter: ${jobs.length} new match${jobs.length > 1 ? 'es' : ''}` : 'AI Job Hunter: no new matches today',\n  html\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        80
+      ],
+      "id": "708aaf27-ea1a-4e79-9c9c-2dc04016905a",
+      "name": "Build Digest",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "sendTo": "makkasowjanya@gmail.com",
+        "subject": "={{ $json.subject }}\n",
+        "message": "={{ $json.html }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2928,
+        208
+      ],
+      "id": "a4487fbd-d689-41e7-8e20-50d2f5c8dfcf",
+      "name": "Send Digest",
+      "webhookId": "9fa94d01-1a0c-4f73-8c5b-b802501af45a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "BcEFA7M6cIzi9Oqv",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 10
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "5a1178a9-3a5a-4154-a2b8-d6d2760dea8f",
+      "name": "Limit"
+    }
+  ],
+  "connections": {
+    "Daily 8AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Remotive API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remotive API": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Normalize Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Jobs": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Get Saved Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Saved Jobs": {
+      "main": [
+        [
+          {
+            "node": "Keep New Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep New Jobs": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Job Scorer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Job Scorer": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Result": {
+      "main": [
+        [
+          {
+            "node": "Scored OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scored OK?": {
+      "main": [
+        [
+          {
+            "node": "Shortlist?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shortlist?": {
+      "main": [
+        [
+          {
+            "node": "Build Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "AI Job Scorer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Kolkata",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "zKsgt4XjbxMlP4yX"
+  },
+  "staticData": {
+    "node:Daily 8AM Trigger": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

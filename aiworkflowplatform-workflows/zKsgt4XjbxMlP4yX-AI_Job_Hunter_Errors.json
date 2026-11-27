@@ -1,0 +1,63 @@
+{
+  "name": "AI Job Hunter - Errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "498dbb6e-a543-4c02-a9f4-2ce4d320755d",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "makkasowjanya@gmail.com",
+        "subject": "AI Job Hunter failed",
+        "emailType": "text",
+        "message": "={{ $json.workflow.name }} failed.\n\nNode: {{ $json.execution.lastNodeExecuted }}\nError: {{ $json.execution.error.message }}\nOpen the run: {{ $json.execution.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "9d6b9497-b34b-47c9-80d9-79f657c8d8f8",
+      "name": "Send Error Alert",
+      "webhookId": "efd5ca60-ca59-44f7-9c47-565c80713412",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "BcEFA7M6cIzi9Oqv",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 0,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
