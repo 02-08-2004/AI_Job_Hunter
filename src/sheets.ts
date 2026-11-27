@@ -37,17 +37,22 @@ export function extractSavedJobIdsFromRows(rows: unknown[][]): Set<string> {
     return saved;
   }
 
-  const jobIdIndex = headerRow.findIndex(
-    (cell) => String(cell ?? '').trim().toLowerCase() === 'job_id',
-  );
-  if (jobIdIndex === -1) {
+  const jobIdIndexes: number[] = [];
+  for (let c = 0; c < headerRow.length; c++) {
+    if (String(headerRow[c] ?? '').trim().toLowerCase() === 'job_id') {
+      jobIdIndexes.push(c);
+    }
+  }
+  if (jobIdIndexes.length === 0) {
     return saved;
   }
 
   for (let r = 1; r < rows.length; r++) {
-    const value = String(rows[r]?.[jobIdIndex] ?? '').trim();
-    if (value) {
-      saved.add(value);
+    for (const colIdx of jobIdIndexes) {
+      const value = String(rows[r]?.[colIdx] ?? '').trim();
+      if (value) {
+        saved.add(value);
+      }
     }
   }
 

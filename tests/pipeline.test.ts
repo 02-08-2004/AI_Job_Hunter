@@ -181,15 +181,16 @@ test('GeminiJobScorer retries once on transient error and falls back cleanly on 
   assert.equal(failed.status, 'Error');
 });
 
-test('Google Sheets helpers extract Job_id case-insensitively and align row values to headers', () => {
+test('Google Sheets helpers extract Job_id and job_id columns and align row values to headers', () => {
   const rows = [
-    ['Job_id', 'role', 'match_score'],
-    ['remotive_10', 'Backend Dev', '85'],
-    ['', 'Empty', '0'],
+    ['Job_id', 'role', 'match_score', 'job_id'],
+    ['', 'Old n8n Row', '23', 'remotive_2069746'],
+    ['remotive_10', 'Backend Dev', '85', 'remotive_10'],
+    ['', 'Empty', '0', ''],
   ];
 
   const saved = extractSavedJobIdsFromRows(rows);
-  assert.deepEqual([...saved], ['remotive_10']);
+  assert.deepEqual([...saved], ['remotive_2069746', 'remotive_10']);
 
   const scored: ScoredJob = {
     ...normalizeRemotiveJob({ id: 20, title: 'SDE Intern', url: 'https://remotive.com/20' }),
