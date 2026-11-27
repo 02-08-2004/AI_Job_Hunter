@@ -1,10 +1,10 @@
 import 'dotenv/config';
 import { loadConfig } from './config.js';
 import { GmailSmtpMailer } from './mailer.js';
-import { fetchRemotiveJobs } from './remotive.js';
 import { runDailyDiscovery } from './runner.js';
 import { GeminiJobScorer } from './scorer.js';
 import { GoogleSheetsJobStore } from './sheets.js';
+import { fetchAllJobSources } from './sources.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -35,23 +35,27 @@ async function main(): Promise<void> {
 
   const summary = await runDailyDiscovery({
     config,
-    fetchJobs: (category, limit) => fetchRemotiveJobs({ category, limit }),
+    fetchJobs: () => fetchAllJobSources(config),
     sheetStore,
     scorer,
     mailer,
   });
 
-  console.log('Run complete:', JSON.stringify({
-    fetchedCount: summary.fetchedCount,
-    uniqueCount: summary.uniqueCount,
-    newCount: summary.newCount,
-    processedCount: summary.processedCount,
-    scoredOkCount: summary.scoredOkCount,
-    scoredFailedCount: summary.scoredFailedCount,
-    shortlistedCount: summary.shortlistedCount,
-    savedToSheetCount: summary.savedToSheetCount,
-    emailSent: summary.emailSent,
-  }));
+  console.log(
+    'Run complete:',
+    JSON.stringify({
+      fetchedCount: summary.fetchedCount,
+      uniqueCount: summary.uniqueCount,
+      newCount: summary.newCount,
+      preFilteredCount: summary.preFilteredCount,
+      processedCount: summary.processedCount,
+      scoredOkCount: summary.scoredOkCount,
+      scoredFailedCount: summary.scoredFailedCount,
+      shortlistedCount: summary.shortlistedCount,
+      savedToSheetCount: summary.savedToSheetCount,
+      emailSent: summary.emailSent,
+    }),
+  );
 }
 
 main().catch((error) => {

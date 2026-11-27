@@ -1,19 +1,20 @@
 import { buildDigest } from './digest.js';
 import { buildErrorAlertText } from './mailer.js';
-import { deduplicateByJobId, filterNewJobs, normalizeRemotiveJob } from './normalize.js';
+import { deduplicateByJobId, filterNewJobs } from './normalize.js';
+import { preFilterAndRankJobs } from './prefilter.js';
 import type {
   AppConfig,
   DigestOutput,
   JobScorer,
   JobSheetStore,
   Mailer,
-  RemotiveJobRaw,
+  NormalizedJob,
   ScoredJob,
 } from './types.js';
 
 export interface PipelineDependencies {
   config: AppConfig;
-  fetchJobs: (category: string, limit: number) => Promise<RemotiveJobRaw[]>;
+  fetchJobs: () => Promise<NormalizedJob[]>;
   sheetStore?: JobSheetStore;
   scorer: JobScorer;
   mailer?: Mailer;
@@ -24,6 +25,7 @@ export interface PipelineRunSummary {
   fetchedCount: number;
   uniqueCount: number;
   newCount: number;
+  preFilteredCount: number;
   processedCount: number;
   scoredOkCount: number;
   scoredFailedCount: number;
@@ -38,16 +40,15 @@ export async function runDailyDiscovery(
 ): Promise<PipelineRunSummary> {
   const { config, fetchJobs, sheetStore, scorer, mailer } = deps;
   const log = deps.logger ?? console;
-  let currentStep = 'Remotive API';
+  let currentStep = 'Fetch Job Sources';
 
   try {
-    log.log(`[1/6] Fetching Remotive jobs (category=${config.remotiveCategory}, limit=${config.remotiveLimit})...`);
-    const rawJobs = await fetchJobs(config.remotiveCategory, config.remotiveLimit);
+    log.log(`[1/6] Fetching jobs from [${config.jobSources.join(', ')}]...`);
+    const fetchedJobs = await fetchJobs();
 
-    currentStep = 'Normalize Jobs & Remove Duplicates';
-    const normalized = rawJobs.map(normalizeRemotiveJob);
-    const uniqueJobs = deduplicateByJobId(normalized);
-    log.log(`[2/6] Fetched ${rawJobs.length} job(s), ${uniqueJobs.length} unique after deduplication.`);
+    currentStep = 'Remove Duplicates';
+    const uniqueJobs = deduplicateByJobId(fetchedJobs);
+    log.log(`[2/6] Fetched ${fetchedJobs.length} job(s), ${uniqueJobs.length} unique after deduplication.`);
 
     currentStep = 'Get Saved Jobs';
     const savedIds =
@@ -56,17 +57,21 @@ export async function runDailyDiscovery(
         : await sheetStore.getSavedJobIds();
     log.log(`[3/6] Loaded ${savedIds.size} saved job_id(s) from Google Sheets.`);
 
-    currentStep = 'Keep New Jobs & Limit';
+    currentStep = 'Pre-Filter, Rank & Limit';
     const freshJobs = filterNewJobs(uniqueJobs, savedIds);
-    const limitedJobs = freshJobs.slice(0, config.maxJobsPerRun);
-    log.log(`[4/6] Found ${freshJobs.length} new job(s); processing up to ${limitedJobs.length}.`);
+    const rankedRelevantJobs = preFilterAndRankJobs(freshJobs);
+    const limitedJobs = rankedRelevantJobs.slice(0, config.maxJobsPerRun);
+    log.log(
+      `[4/6] Found ${freshJobs.length} new job(s); ${rankedRelevantJobs.length} passed India/entry-level tech pre-filter; scoring top ${limitedJobs.length}.`,
+    );
 
     if (limitedJobs.length === 0) {
-      log.log('No new jobs to score today. Exiting cleanly.');
+      log.log('No relevant new jobs to score today. Exiting cleanly.');
       return {
-        fetchedCount: rawJobs.length,
+        fetchedCount: fetchedJobs.length,
         uniqueCount: uniqueJobs.length,
-        newCount: 0,
+        newCount: freshJobs.length,
+        preFilteredCount: 0,
         processedCount: 0,
         scoredOkCount: 0,
         scoredFailedCount: 0,
@@ -82,7 +87,7 @@ export async function runDailyDiscovery(
       const scored = await scorer.scoreJob(job);
       scoredResults.push(scored);
       log.log(
-        `  - ${scored.job_id} | ${scored.role} @ ${scored.company} => score=${scored.match_score}, eligibility=${scored.eligibility}, status=${scored.status}`,
+        `  - ${scored.job_id} | ${scored.role} @ ${scored.company} (${scored.location || 'Remote'}) => score=${scored.match_score}, eligibility=${scored.eligibility}, status=${scored.status}`,
       );
     }
 
@@ -93,7 +98,9 @@ export async function runDailyDiscovery(
     currentStep = 'Save to Sheet';
     let savedToSheetCount = 0;
     if (config.dryRun || config.skipSheets || !sheetStore) {
-      log.log(`[5/6] Skipping Google Sheets append (${config.dryRun ? 'dry-run' : 'skip-sheets'}). Would save ${scoredOk.length} scored row(s).`);
+      log.log(
+        `[5/6] Skipping Google Sheets append (${config.dryRun ? 'dry-run' : 'skip-sheets'}). Would save ${scoredOk.length} scored row(s).`,
+      );
     } else if (scoredOk.length > 0) {
       await sheetStore.appendJobs(scoredOk);
       savedToSheetCount = scoredOk.length;
@@ -119,9 +126,10 @@ export async function runDailyDiscovery(
     }
 
     return {
-      fetchedCount: rawJobs.length,
+      fetchedCount: fetchedJobs.length,
       uniqueCount: uniqueJobs.length,
       newCount: freshJobs.length,
+      preFilteredCount: rankedRelevantJobs.length,
       processedCount: limitedJobs.length,
       scoredOkCount: scoredOk.length,
       scoredFailedCount,

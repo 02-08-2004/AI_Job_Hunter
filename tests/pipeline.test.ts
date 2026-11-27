@@ -9,6 +9,12 @@ import {
   formatIsoInTimeZone,
   normalizeRemotiveJob,
 } from '../src/normalize.js';
+import {
+  computeHeuristicPriority,
+  isLocationEligibleForIndia,
+  isRelevantEntryOrTechJob,
+  preFilterAndRankJobs,
+} from '../src/prefilter.js';
 import { runDailyDiscovery } from '../src/runner.js';
 import { GeminiJobScorer, parseAiScoringResponse } from '../src/scorer.js';
 import { extractSavedJobIdsFromRows, mapJobToSheetRow } from '../src/sheets.js';
@@ -69,6 +75,85 @@ test('deduplicateByJobId and filterNewJobs remove duplicates and saved IDs', () 
   );
 });
 
+test('prefilter rejects senior/foreign-city/non-software/grad-only jobs and prioritizes India interns', () => {
+  assert.equal(isLocationEligibleForIndia('Bengaluru, India'), true);
+  assert.equal(isLocationEligibleForIndia('Worldwide'), true);
+  assert.equal(isLocationEligibleForIndia('Remote'), true);
+  assert.equal(isLocationEligibleForIndia('USA Only'), false);
+  assert.equal(isLocationEligibleForIndia('Europe, EMEA, Germany'), false);
+  assert.equal(isLocationEligibleForIndia('Toronto'), false);
+  assert.equal(isLocationEligibleForIndia('Belgrade, Serbia'), false);
+
+  const salesJob = normalizeRemotiveJob({
+    id: 1,
+    title: 'Inside Sales Contractor',
+    candidate_required_location: 'Worldwide',
+  });
+  const seniorJob = normalizeRemotiveJob({
+    id: 2,
+    title: 'Senior Full-Stack React Engineer',
+    candidate_required_location: 'Worldwide',
+  });
+  const usJob = normalizeRemotiveJob({
+    id: 3,
+    title: 'Software Engineer Intern',
+    candidate_required_location: 'USA',
+  });
+  const contentIntern = normalizeRemotiveJob({
+    id: 6,
+    title: 'Content - Intern',
+    candidate_required_location: 'Bengaluru, India',
+  });
+  const phdIntern = normalizeRemotiveJob({
+    id: 7,
+    title: "Master's Machine Learning Engineer, Intern",
+    candidate_required_location: 'India',
+  });
+  const salesEngineer = normalizeRemotiveJob({
+    id: 8,
+    title: 'Ubuntu Sales Engineer (Entry-Level)',
+    candidate_required_location: 'Worldwide',
+  });
+  const remoteEngineer = normalizeRemotiveJob({
+    id: 4,
+    title: 'Full-Stack Software Engineer',
+    candidate_required_location: 'Worldwide',
+    tags: ['react', 'node.js'],
+  });
+  const indiaIntern = normalizeRemotiveJob({
+    id: 5,
+    title: 'AI / ML Software Engineer Intern',
+    candidate_required_location: 'Hyderabad, India',
+    job_type: 'internship',
+    tags: ['python', 'llm', 'react'],
+  });
+
+  assert.equal(isRelevantEntryOrTechJob(salesJob), false);
+  assert.equal(isRelevantEntryOrTechJob(seniorJob), false);
+  assert.equal(isRelevantEntryOrTechJob(usJob), false);
+  assert.equal(isRelevantEntryOrTechJob(contentIntern), false);
+  assert.equal(isRelevantEntryOrTechJob(phdIntern), false);
+  assert.equal(isRelevantEntryOrTechJob(salesEngineer), false);
+  assert.equal(isRelevantEntryOrTechJob(remoteEngineer), true);
+  assert.equal(isRelevantEntryOrTechJob(indiaIntern), true);
+
+  const ranked = preFilterAndRankJobs([
+    salesJob,
+    seniorJob,
+    usJob,
+    contentIntern,
+    phdIntern,
+    salesEngineer,
+    remoteEngineer,
+    indiaIntern,
+  ]);
+  assert.deepEqual(
+    ranked.map((j) => j.job_id),
+    ['remotive_5', 'remotive_4'],
+  );
+  assert.ok(computeHeuristicPriority(indiaIntern) > computeHeuristicPriority(remoteEngineer));
+});
+
 test('formatIsoInTimeZone formats Asia/Kolkata with +05:30 offset', () => {
   const iso = formatIsoInTimeZone(new Date('2026-11-27T02:30:00.123Z'), 'Asia/Kolkata');
   assert.equal(iso, '2026-11-27T08:00:00.123+05:30');
@@ -124,7 +209,7 @@ test('GeminiJobScorer retries once on transient error and falls back cleanly on 
   let calls = 0;
   const retryScorer = new GeminiJobScorer({
     apiKey: 'key',
-    model: 'models/gemini-3.8-flash',
+    model: 'models/gemini-3.5-flash-lite',
     waitBetweenTriesMs: 1,
     sleepImpl: async () => {},
     fetchImpl: (async () => {
@@ -170,7 +255,7 @@ test('GeminiJobScorer retries once on transient error and falls back cleanly on 
 
   const failingScorer = new GeminiJobScorer({
     apiKey: 'key',
-    model: 'gemini-3.8-flash',
+    model: 'gemini-3.5-flash-lite',
     waitBetweenTriesMs: 1,
     sleepImpl: async () => {},
     fetchImpl: (async () => new Response('server error', { status: 500 })) as typeof fetch,
@@ -292,7 +377,7 @@ test('buildDigest escapes HTML, sorts matches descending, and handles zero match
   assert.equal(escapeHtml(`"a" & 'b'`), '&quot;a&quot; &amp; &#39;b&#39;');
 });
 
-test('runDailyDiscovery deduplicates, limits, saves scored jobs, sends digest, and alerts on fatal errors', async () => {
+test('runDailyDiscovery deduplicates, prefilters, limits, saves scored jobs, sends digest, and alerts on fatal errors', async () => {
   const appended: ScoredJob[] = [];
   const sentEmails: EmailMessage[] = [];
   const silentLogger = { log: () => {}, warn: () => {}, error: () => {} };
@@ -309,10 +394,11 @@ test('runDailyDiscovery deduplicates, limits, saves scored jobs, sends digest, a
     config,
     logger: silentLogger,
     fetchJobs: async () => [
-      { id: 1, title: 'Already Saved', url: 'https://remotive.com/1' },
-      { id: 2, title: 'New Match', company_name: 'GoodCo', url: 'https://remotive.com/2' },
-      { id: 3, title: 'Broken AI Job', company_name: 'FailCo', url: 'https://remotive.com/3' },
-      { id: 4, title: 'Over Limit', company_name: 'LaterCo', url: 'https://remotive.com/4' },
+      normalizeRemotiveJob({ id: 1, title: 'Already Saved Software Engineer', url: 'https://remotive.com/1' }),
+      normalizeRemotiveJob({ id: 99, title: 'Inside Sales Representative', candidate_required_location: 'Worldwide', url: 'https://remotive.com/99' }),
+      normalizeRemotiveJob({ id: 2, title: 'Frontend Developer Intern', company_name: 'GoodCo', candidate_required_location: 'India', url: 'https://remotive.com/2' }),
+      normalizeRemotiveJob({ id: 3, title: 'Broken AI Engineer', company_name: 'FailCo', candidate_required_location: 'Worldwide', tags: ['python'], url: 'https://remotive.com/3' }),
+      normalizeRemotiveJob({ id: 4, title: 'Software Engineer', company_name: 'LaterCo', candidate_required_location: 'Worldwide', url: 'https://remotive.com/4' }),
     ],
     sheetStore,
     scorer: {
@@ -340,8 +426,9 @@ test('runDailyDiscovery deduplicates, limits, saves scored jobs, sends digest, a
     },
   });
 
-  assert.equal(summary.fetchedCount, 4);
-  assert.equal(summary.newCount, 3);
+  assert.equal(summary.fetchedCount, 5);
+  assert.equal(summary.newCount, 4);
+  assert.equal(summary.preFilteredCount, 3);
   assert.equal(summary.processedCount, 2);
   assert.equal(summary.scoredOkCount, 1);
   assert.equal(summary.scoredFailedCount, 1);
@@ -357,7 +444,7 @@ test('runDailyDiscovery deduplicates, limits, saves scored jobs, sends digest, a
       config,
       logger: silentLogger,
       fetchJobs: async () => {
-        throw new Error('Remotive timeout');
+        throw new Error('All job sources failed');
       },
       sheetStore,
       scorer: { scoreJob: async (job) => parseAiScoringResponse(job, undefined) },
@@ -367,10 +454,10 @@ test('runDailyDiscovery deduplicates, limits, saves scored jobs, sends digest, a
         },
       },
     }),
-    /Remotive timeout/,
+    /All job sources failed/,
   );
 
   assert.equal(errorAlerts.length, 1);
   assert.equal(errorAlerts[0]?.subject, 'AI Job Hunter failed');
-  assert.ok(errorAlerts[0]?.text?.includes('Remotive timeout'));
+  assert.ok(errorAlerts[0]?.text?.includes('All job sources failed'));
 });

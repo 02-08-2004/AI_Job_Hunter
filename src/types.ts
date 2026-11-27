@@ -95,6 +95,8 @@ export interface AppConfig {
   gmailAppPassword?: string;
   emailTo: string;
   alertEmailTo: string;
+  jobSources: string[];
+  greenhouseBoards: string[];
   remotiveCategory: string;
   remotiveLimit: number;
   maxJobsPerRun: number;

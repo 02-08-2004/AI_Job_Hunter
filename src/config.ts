@@ -2,6 +2,9 @@ import type { AppConfig } from './types.js';
 
 const DEFAULT_SHEET_ID = '1bbshq6EXch97aMJmip7fP7IC1Yn-7jT6y4DHvi_lK6c';
 const DEFAULT_EMAIL = 'makkasowjanya@gmail.com';
+const DEFAULT_JOB_SOURCES = 'remotive,jobicy,himalayas,remoteok,greenhouse';
+const DEFAULT_GREENHOUSE_BOARDS =
+  'canonical,gitlab,stripe,databricks,groww,elastic,vercel,anthropic';
 
 function parsePositiveInt(raw: string | undefined, fallback: number, name: string): number {
   if (!raw || !raw.trim()) return fallback;
@@ -14,6 +17,14 @@ function parsePositiveInt(raw: string | undefined, fallback: number, name: strin
 
 function parseBool(raw: string | undefined): boolean {
   return raw?.trim().toLowerCase() === 'true' || raw?.trim() === '1';
+}
+
+function parseCsvList(raw: string | undefined, fallback: string): string[] {
+  const source = raw?.trim() || fallback;
+  return source
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
 }
 
 export function loadConfig(
@@ -63,9 +74,11 @@ export function loadConfig(
     gmailAppPassword,
     emailTo,
     alertEmailTo,
+    jobSources: parseCsvList(env.JOB_SOURCES, DEFAULT_JOB_SOURCES),
+    greenhouseBoards: parseCsvList(env.GREENHOUSE_BOARDS, DEFAULT_GREENHOUSE_BOARDS),
     remotiveCategory: env.REMOTIVE_CATEGORY?.trim() || 'software-dev',
     remotiveLimit: parsePositiveInt(env.REMOTIVE_LIMIT, 50, 'REMOTIVE_LIMIT'),
-    maxJobsPerRun: parsePositiveInt(env.MAX_JOBS_PER_RUN, 10, 'MAX_JOBS_PER_RUN'),
+    maxJobsPerRun: parsePositiveInt(env.MAX_JOBS_PER_RUN, 25, 'MAX_JOBS_PER_RUN'),
     shortlistMinScore: parsePositiveInt(env.SHORTLIST_MIN_SCORE, 70, 'SHORTLIST_MIN_SCORE'),
     timezone: env.TIMEZONE?.trim() || 'Asia/Kolkata',
   };
